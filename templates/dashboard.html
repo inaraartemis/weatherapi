@@ -1,0 +1,1479 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LunaOS — Intelligence Dashboard</title>
+    <meta name="description" content="Real-time AI-powered weather intelligence dashboard with live data pipeline.">
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet">
+
+    <style>
+        :root {
+            --bg-primary: #0d0a1a;
+            --bg-secondary: #140d28;
+            --bg-card: rgba(26, 18, 42, 0.78);
+            --accent-blue: #a78bfa;
+            --accent-cyan: #c4b5fd;
+            --accent-purple: #8b5cf6;
+            --accent-green: #d8b4fe;
+            --accent-orange: #f5d0fe;
+            --glow-blue: 0 0 20px rgba(167, 139, 250, 0.4), 0 0 60px rgba(167, 139, 250, 0.15);
+            --glow-purple: 0 0 20px rgba(139, 92, 246, 0.45), 0 0 60px rgba(139, 92, 246, 0.18);
+            --glow-green: 0 0 20px rgba(216, 180, 254, 0.4), 0 0 60px rgba(216, 180, 254, 0.12);
+            --glow-orange: 0 0 20px rgba(245, 208, 254, 0.4);
+            --border: rgba(167, 139, 250, 0.25);
+            --text-primary: #f5f3ff;
+            --text-muted: rgba(216, 180, 254, 0.65);
+            --font: 'Inter', sans-serif;
+            --mono: 'JetBrains Mono', monospace;
+        }
+
+        @keyframes bgRotate {
+            0% {
+                background-position: 0% 50%;
+            }
+
+            50% {
+                background-position: 100% 50%;
+            }
+
+            100% {
+                background-position: 0% 50%;
+            }
+        }
+
+        body {
+            font-family: var(--font);
+            background: url('/static/images/lavender_bg.png') no-repeat center center fixed;
+            background-size: cover;
+            color: var(--text-primary);
+            overflow-x: hidden;
+            min-height: 100vh;
+            position: relative;
+        }
+
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            background: rgba(13, 10, 26, 0.7);
+            z-index: -1;
+        }
+
+        /* ── Hide legacy background elements ── */
+        #stars-canvas,
+        .blob {
+            display: none !important;
+        }
+
+        /* ── Grid Overlay ── */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(0, 198, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 198, 255, 0.03) 1px, transparent 1px);
+            background-size: 60px 60px;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* ── Ambient Blobs ── */
+        .blob {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(90px);
+            z-index: 0;
+            pointer-events: none;
+            animation: blobPulse 8s ease-in-out infinite alternate;
+        }
+
+        .blob-1 {
+            width: 500px;
+            height: 500px;
+            background: rgba(0, 198, 255, 0.07);
+            top: -120px;
+            left: -120px;
+        }
+
+        .blob-2 {
+            width: 400px;
+            height: 400px;
+            background: rgba(127, 90, 240, 0.08);
+            bottom: -100px;
+            right: -100px;
+            animation-delay: -4s;
+        }
+
+        .blob-3 {
+            width: 300px;
+            height: 300px;
+            background: rgba(34, 211, 165, 0.06);
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        @keyframes blobPulse {
+            from {
+                transform: scale(1);
+                opacity: 0.7;
+            }
+
+            to {
+                transform: scale(1.15);
+                opacity: 1;
+            }
+        }
+
+        /* ── Layout ── */
+        .page {
+            position: relative;
+            z-index: 1;
+        }
+
+        /* ── Header ── */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 18px 48px;
+            border-bottom: 1px solid var(--border);
+            background: rgba(4, 13, 26, 0.8);
+            backdrop-filter: blur(24px);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 18px;
+            font-weight: 800;
+            letter-spacing: 0.02em;
+            color: var(--accent-blue);
+            text-shadow: 0 0 18px rgba(0, 198, 255, 0.6);
+        }
+
+        .logo-icon {
+            font-size: 28px;
+            filter: drop-shadow(0 0 8px rgba(0, 198, 255, 0.8));
+            animation: iconFloat 3s ease-in-out infinite;
+        }
+
+        @keyframes iconFloat {
+
+            0%,
+            100% {
+                transform: translateY(0);
+            }
+
+            50% {
+                transform: translateY(-4px);
+            }
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .live-badge {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            font-family: var(--mono);
+            font-size: 11px;
+            color: var(--accent-green);
+            border: 1px solid rgba(34, 211, 165, 0.3);
+            padding: 5px 12px;
+            border-radius: 20px;
+            background: rgba(34, 211, 165, 0.06);
+            box-shadow: var(--glow-green);
+            letter-spacing: 0.1em;
+        }
+
+        .live-dot {
+            width: 7px;
+            height: 7px;
+            background: var(--accent-green);
+            border-radius: 50%;
+            box-shadow: 0 0 8px var(--accent-green);
+            animation: pulse-dot 1.4s ease infinite;
+        }
+
+        @keyframes pulse-dot {
+
+            0%,
+            100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+
+            50% {
+                opacity: 0.4;
+                transform: scale(0.7);
+            }
+        }
+
+        #clock {
+            font-family: var(--mono);
+            font-size: 13px;
+            color: var(--text-muted);
+            letter-spacing: 0.05em;
+        }
+
+        /* ── Container ── */
+        .container {
+            max-width: 1260px;
+            margin: 0 auto;
+            padding: 40px 32px;
+        }
+
+        /* ── Hero Section ── */
+        .hero {
+            text-align: center;
+            margin-bottom: 48px;
+        }
+
+        .hero-label {
+            display: inline-block;
+            font-family: var(--mono);
+            font-size: 11px;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            color: var(--accent-cyan);
+            border: 1px solid rgba(15, 240, 252, 0.25);
+            padding: 5px 16px;
+            border-radius: 20px;
+            margin-bottom: 18px;
+            background: rgba(15, 240, 252, 0.05);
+        }
+
+        #city {
+            font-size: 48px;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            background: linear-gradient(135deg, #fff 0%, var(--accent-blue) 60%, var(--accent-cyan) 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 4px;
+            line-height: 1.1;
+        }
+
+        #temperature {
+            font-size: 96px;
+            font-weight: 800;
+            line-height: 1;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-blue), var(--accent-purple));
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 0 30px rgba(0, 198, 255, 0.4));
+            margin: 8px 0;
+            transition: all 0.4s ease;
+        }
+
+        #condition {
+            font-size: 17px;
+            color: var(--text-muted);
+            font-weight: 500;
+            letter-spacing: 0.04em;
+            margin-bottom: 28px;
+        }
+
+        /* ── Search Box ── */
+        .search-wrap {
+            display: flex;
+            justify-content: center;
+            gap: 0;
+            margin-bottom: 12px;
+        }
+
+        .search-wrap input {
+            width: 300px;
+            padding: 13px 20px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border);
+            border-right: none;
+            border-radius: 12px 0 0 12px;
+            color: var(--text-primary);
+            font-family: var(--font);
+            font-size: 14px;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+
+        .search-wrap input::placeholder {
+            color: var(--text-muted);
+        }
+
+        .search-wrap input:focus {
+            border-color: rgba(0, 198, 255, 0.5);
+            background: rgba(0, 198, 255, 0.05);
+            box-shadow: 0 0 0 3px rgba(0, 198, 255, 0.08);
+        }
+
+        .search-wrap button {
+            padding: 13px 22px;
+            border: 1px solid rgba(0, 198, 255, 0.5);
+            border-left: none;
+            border-radius: 0 12px 12px 0;
+            background: linear-gradient(135deg, rgba(0, 198, 255, 0.15), rgba(127, 90, 240, 0.15));
+            color: var(--accent-blue);
+            font-family: var(--font);
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            letter-spacing: 0.03em;
+        }
+
+        .search-wrap button:hover {
+            background: linear-gradient(135deg, rgba(0, 198, 255, 0.3), rgba(127, 90, 240, 0.3));
+            box-shadow: var(--glow-blue);
+            color: var(--accent-cyan);
+        }
+
+        .loading {
+            font-family: var(--mono);
+            font-size: 12px;
+            color: var(--accent-cyan);
+            letter-spacing: 0.08em;
+            height: 20px;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .loading.show {
+            opacity: 1;
+        }
+
+        /* ── KPI Cards Grid ── */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 18px;
+            margin-bottom: 30px;
+        }
+
+        @media (max-width: 900px) {
+            .grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 520px) {
+            .grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 26px 24px;
+            backdrop-filter: blur(20px);
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.35s cubic-bezier(.23, 1, .32, 1),
+                box-shadow 0.35s ease,
+                border-color 0.35s ease;
+        }
+
+        .card::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.04) 0%, transparent 60%);
+            border-radius: inherit;
+            pointer-events: none;
+        }
+
+        .card:hover {
+            transform: translateY(-6px) scale(1.01);
+        }
+
+        .card-blue:hover {
+            box-shadow: var(--glow-blue);
+            border-color: rgba(0, 198, 255, 0.4);
+        }
+
+        .card-purple:hover {
+            box-shadow: var(--glow-purple);
+            border-color: rgba(127, 90, 240, 0.4);
+        }
+
+        .card-green:hover {
+            box-shadow: var(--glow-green);
+            border-color: rgba(34, 211, 165, 0.4);
+        }
+
+        .card-orange:hover {
+            box-shadow: var(--glow-orange);
+            border-color: rgba(255, 140, 66, 0.4);
+        }
+
+        .card-icon {
+            font-size: 28px;
+            margin-bottom: 14px;
+            display: block;
+            filter: drop-shadow(0 0 6px currentColor);
+        }
+
+        .metric h3 {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.14em;
+            color: var(--text-muted);
+            font-weight: 500;
+            margin-bottom: 8px;
+        }
+
+        .metric p {
+            font-size: 32px;
+            font-weight: 700;
+            line-height: 1;
+            font-family: var(--mono);
+        }
+
+        .metric-blue {
+            color: var(--accent-blue);
+            text-shadow: 0 0 16px rgba(0, 198, 255, 0.5);
+        }
+
+        .metric-purple {
+            color: var(--accent-purple);
+            text-shadow: 0 0 16px rgba(127, 90, 240, 0.5);
+        }
+
+        .metric-green {
+            color: var(--accent-green);
+            text-shadow: 0 0 16px rgba(34, 211, 165, 0.5);
+        }
+
+        .metric-orange {
+            color: var(--accent-orange);
+            text-shadow: 0 0 16px rgba(255, 140, 66, 0.5);
+        }
+
+        .metric-sub {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 6px;
+            font-family: var(--mono);
+        }
+
+        /* ── Chart Card ── */
+        .chart-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 28px;
+            backdrop-filter: blur(20px);
+            margin-bottom: 24px;
+            transition: box-shadow 0.35s ease;
+        }
+
+        .chart-card:hover {
+            box-shadow: var(--glow-blue);
+        }
+
+        /* ── Map Card ── */
+        .map-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 12px;
+            backdrop-filter: blur(20px);
+            margin-bottom: 24px;
+            height: 400px;
+            position: relative;
+            z-index: 10;
+            overflow: hidden;
+            transition: box-shadow 0.35s ease, transform 0.3s ease;
+        }
+
+        .map-card:hover {
+            box-shadow: var(--glow-purple);
+            transform: translateY(-4px);
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+            border-radius: 12px;
+            z-index: 1;
+        }
+
+        .leaflet-container {
+            background: var(--bg-primary) !important;
+        }
+
+        .leaflet-bar a {
+            background-color: var(--bg-card) !important;
+            color: var(--accent-blue) !important;
+            border-color: var(--border) !important;
+        }
+
+        .leaflet-map-pane canvas {
+            filter: brightness(0.6) invert(1) contrast(3) hue-rotate(200deg) saturate(0.3) brightness(0.7);
+        }
+
+        /* Custom marker glow */
+        .glow-marker {
+            background: var(--accent-blue);
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            border: 2px solid #fff;
+            box-shadow: 0 0 15px var(--accent-blue), 0 0 30px var(--accent-blue);
+        }
+
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .chart-title {
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--accent-blue);
+            text-shadow: 0 0 10px rgba(0, 198, 255, 0.4);
+        }
+
+        .chart-subtitle {
+            font-size: 11px;
+            color: var(--text-muted);
+            font-family: var(--mono);
+        }
+
+        /* ── Stats Row ── */
+        .stats-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 18px;
+        }
+
+        @media (max-width: 700px) {
+            .stats-row {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .stat-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 22px;
+            backdrop-filter: blur(20px);
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--glow-purple);
+            border-color: rgba(127, 90, 240, 0.35);
+        }
+
+        .stat-icon {
+            width: 46px;
+            height: 46px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            flex-shrink: 0;
+        }
+
+        .si-blue {
+            background: rgba(0, 198, 255, 0.12);
+            box-shadow: 0 0 12px rgba(0, 198, 255, 0.2);
+        }
+
+        .si-purple {
+            background: rgba(127, 90, 240, 0.12);
+            box-shadow: 0 0 12px rgba(127, 90, 240, 0.2);
+        }
+
+        .si-green {
+            background: rgba(34, 211, 165, 0.12);
+            box-shadow: 0 0 12px rgba(34, 211, 165, 0.2);
+        }
+
+        .stat-info label {
+            display: block;
+            font-size: 11px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: 4px;
+        }
+
+        .stat-info span {
+            font-size: 20px;
+            font-weight: 700;
+            font-family: var(--mono);
+            color: var(--text-primary);
+        }
+
+        /* ── Footer ── */
+        footer {
+            text-align: center;
+            padding: 30px;
+            font-size: 11px;
+            color: var(--text-muted);
+            font-family: var(--mono);
+            border-top: 1px solid var(--border);
+            letter-spacing: 0.06em;
+        }
+
+        footer span {
+            color: var(--accent-blue);
+        }
+
+        /* ── Toast ── */
+        .toast {
+            position: fixed;
+            bottom: 32px;
+            right: 32px;
+            background: rgba(239, 68, 68, 0.15);
+            border: 1px solid rgba(239, 68, 68, 0.4);
+            color: #fca5a5;
+            padding: 14px 22px;
+            border-radius: 12px;
+            font-size: 13px;
+            font-family: var(--mono);
+            backdrop-filter: blur(12px);
+            box-shadow: 0 0 24px rgba(239, 68, 68, 0.25);
+            display: none;
+            z-index: 999;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(12px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* ── Chatbot ── */
+        #chat-fab {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            z-index: 500;
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #00c6ff, #7f5af0);
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 0 28px rgba(0, 198, 255, 0.5), 0 0 60px rgba(127, 90, 240, 0.25);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            transition: transform 0.3s, box-shadow 0.3s;
+            animation: fabPulse 3s ease-in-out infinite;
+        }
+
+        #chat-fab:hover {
+            transform: scale(1.12);
+        }
+
+        @keyframes fabPulse {
+
+            0%,
+            100% {
+                box-shadow: 0 0 28px rgba(0, 198, 255, 0.5), 0 0 60px rgba(127, 90, 240, 0.25);
+            }
+
+            50% {
+                box-shadow: 0 0 44px rgba(0, 198, 255, 0.75), 0 0 80px rgba(127, 90, 240, 0.4);
+            }
+        }
+
+        #chat-panel {
+            position: fixed;
+            bottom: 100px;
+            right: 30px;
+            z-index: 500;
+            width: 340px;
+            height: 480px;
+            background: rgba(4, 13, 26, 0.97);
+            border: 1px solid rgba(0, 198, 255, 0.2);
+            border-radius: 20px;
+            backdrop-filter: blur(24px);
+            box-shadow: 0 0 40px rgba(0, 198, 255, 0.18), 0 24px 60px rgba(0, 0, 0, 0.6);
+            display: flex;
+            flex-direction: column;
+            transform: translateY(20px) scale(0.95);
+            opacity: 0;
+            pointer-events: none;
+            transition: transform 0.35s cubic-bezier(.23, 1, .32, 1), opacity 0.3s ease;
+        }
+
+        #chat-panel.open {
+            transform: translateY(0) scale(1);
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .chat-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 16px 18px;
+            border-bottom: 1px solid rgba(0, 198, 255, 0.12);
+            background: rgba(0, 198, 255, 0.05);
+            border-radius: 20px 20px 0 0;
+        }
+
+        .chat-avatar {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #00c6ff, #7f5af0);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            flex-shrink: 0;
+            box-shadow: 0 0 12px rgba(0, 198, 255, 0.5);
+        }
+
+        .chat-name {
+            font-size: 14px;
+            font-weight: 700;
+            color: #e0f2fe;
+        }
+
+        .chat-status-txt {
+            font-size: 10px;
+            color: #22d3a5;
+            font-family: var(--mono);
+        }
+
+        .chat-close {
+            margin-left: auto;
+            background: none;
+            border: none;
+            color: rgba(180, 210, 240, 0.4);
+            font-size: 18px;
+            cursor: pointer;
+            line-height: 1;
+            transition: color 0.2s;
+        }
+
+        .chat-close:hover {
+            color: #e0f2fe;
+        }
+
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            scroll-behavior: smooth;
+        }
+
+        .chat-messages::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        .chat-messages::-webkit-scrollbar-thumb {
+            background: rgba(0, 198, 255, 0.25);
+            border-radius: 4px;
+        }
+
+        .msg {
+            max-width: 82%;
+            padding: 10px 14px;
+            border-radius: 14px;
+            font-size: 13px;
+            line-height: 1.55;
+            animation: msgPop 0.25s ease;
+        }
+
+        @keyframes msgPop {
+            from {
+                opacity: 0;
+                transform: translateY(8px)
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0)
+            }
+        }
+
+        .msg-bot {
+            background: rgba(0, 198, 255, 0.08);
+            border: 1px solid rgba(0, 198, 255, 0.18);
+            color: #e0f2fe;
+            align-self: flex-start;
+            border-bottom-left-radius: 4px;
+        }
+
+        .msg-user {
+            background: linear-gradient(135deg, rgba(0, 198, 255, 0.18), rgba(127, 90, 240, 0.18));
+            border: 1px solid rgba(127, 90, 240, 0.25);
+            color: #e0f2fe;
+            align-self: flex-end;
+            border-bottom-right-radius: 4px;
+        }
+
+        .typing-indicator {
+            display: flex;
+            gap: 4px;
+            align-items: center;
+            padding: 10px 14px;
+            background: rgba(0, 198, 255, 0.06);
+            border: 1px solid rgba(0, 198, 255, 0.14);
+            border-radius: 14px;
+            border-bottom-left-radius: 4px;
+            align-self: flex-start;
+        }
+
+        .typing-indicator span {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #00c6ff;
+            animation: typingBounce 1.1s ease infinite;
+        }
+
+        .typing-indicator span:nth-child(2) {
+            animation-delay: 0.18s
+        }
+
+        .typing-indicator span:nth-child(3) {
+            animation-delay: 0.36s
+        }
+
+        @keyframes typingBounce {
+
+            0%,
+            80%,
+            100% {
+                transform: translateY(0);
+                opacity: 0.4
+            }
+
+            40% {
+                transform: translateY(-5px);
+                opacity: 1
+            }
+        }
+
+        .chip-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            padding: 0 14px 10px;
+        }
+
+        .chip {
+            font-size: 11px;
+            font-family: var(--mono);
+            padding: 5px 11px;
+            border-radius: 20px;
+            border: 1px solid rgba(0, 198, 255, 0.28);
+            color: #00c6ff;
+            background: rgba(0, 198, 255, 0.06);
+            cursor: pointer;
+            transition: all 0.25s;
+            white-space: nowrap;
+        }
+
+        .chip:hover {
+            background: rgba(0, 198, 255, 0.16);
+            box-shadow: 0 0 10px rgba(0, 198, 255, 0.3);
+        }
+
+        .chat-input-row {
+            display: flex;
+            border-top: 1px solid rgba(0, 198, 255, 0.12);
+            padding: 10px;
+        }
+
+        #chat-input {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(0, 198, 255, 0.18);
+            border-right: none;
+            border-radius: 10px 0 0 10px;
+            color: #e0f2fe;
+            font-family: var(--mono);
+            font-size: 12px;
+            padding: 9px 12px;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+
+        #chat-input:focus {
+            border-color: rgba(0, 198, 255, 0.5);
+        }
+
+        #chat-input::placeholder {
+            color: rgba(180, 210, 240, 0.35);
+        }
+
+        #chat-send {
+            padding: 9px 14px;
+            background: linear-gradient(135deg, #00c6ff, #7f5af0);
+            border: none;
+            border-radius: 0 10px 10px 0;
+            color: #fff;
+            font-size: 15px;
+            cursor: pointer;
+            transition: filter 0.2s;
+        }
+
+        #chat-send:hover {
+            filter: brightness(1.15);
+        }
+
+        /* ── Scan line ── */
+        .scanline {
+            position: fixed;
+            inset: 0;
+            background: repeating-linear-gradient(0deg,
+                    transparent,
+                    transparent 2px,
+                    rgba(0, 198, 255, 0.011) 2px,
+                    rgba(0, 198, 255, 0.011) 4px);
+            z-index: 0;
+            pointer-events: none;
+        }
+    </style>
+
+
+</head>
+
+<body>
+    <canvas id="stars-canvas"></canvas>
+    <div class="scanline"></div>
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+    <div class="blob blob-3"></div>
+
+    <div class="page">
+
+        <!-- ── Header ── -->
+        <header>
+            <div class="logo">
+                <span class="logo-icon">🌐</span>
+                LunaOS
+            </div>
+            <div class="header-right">
+                <div class="live-badge">
+                    <div class="live-dot"></div>
+                    LIVE · AUTO-REFRESH 30s
+                </div>
+                <div id="clock">--:--:--</div>
+            </div>
+        </header>
+
+        <div class="container">
+
+            <!-- ── Hero ── -->
+            <div class="hero">
+                <div class="hero-label">⚡ REAL-TIME WEATHER INTELLIGENCE</div>
+                <h1 id="city">Initializing...</h1>
+                <div id="temperature">-- °C</div>
+                <p id="condition">Connecting to data pipeline...</p>
+
+                <div class="search-wrap">
+                    <input type="text" id="cityInput" placeholder="Search any city...">
+                    <button onclick="searchCity()">Fetch →</button>
+                </div>
+                <div class="loading" id="loading">⟳ FETCHING LIVE DATA...</div>
+            </div>
+
+            <!-- ── KPI Grid ── -->
+            <div class="grid">
+                <div class="card card-blue metric">
+                    <span class="card-icon">💧</span>
+                    <h3>Humidity</h3>
+                    <p class="metric-blue" id="humidity">-- %</p>
+                    <div class="metric-sub">Relative · %RH</div>
+                </div>
+                <div class="card card-purple metric">
+                    <span class="card-icon">💨</span>
+                    <h3>Wind Speed</h3>
+                    <p class="metric-purple" id="wind">-- kph</p>
+                    <div class="metric-sub">Surface wind</div>
+                </div>
+                <div class="card card-green metric">
+                    <span class="card-icon">🗺️</span>
+                    <h3>Region</h3>
+                    <p class="metric-green" id="region" style="font-size:20px; font-weight:700;">--</p>
+                    <div class="metric-sub">Administrative</div>
+                </div>
+                <div class="card card-orange metric">
+                    <span class="card-icon">🌤️</span>
+                    <h3>Condition</h3>
+                    <p class="metric-orange" id="condition2" style="font-size:18px; font-weight:700;">--</p>
+                    <div class="metric-sub">Current sky state</div>
+                </div>
+            </div>
+
+            <!-- ── Interactive Map ── -->
+            <div class="map-card">
+                <div id="map"></div>
+                <div style="position:absolute; top:20px; right:20px; z-index:100; pointer-events:none;">
+                    <div class="hero-label"
+                        style="background:rgba(6,18,42,0.8); backdrop-filter:blur(8px); margin:0; border-color:var(--accent-purple); color:var(--accent-purple);">
+                        📍 INTERACTIVE SELECTOR
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── Temperature Trend Chart ── -->
+            <div class="chart-card">
+                <div class="chart-header">
+                    <div>
+                        <div class="chart-title">📈 Temperature Trend</div>
+                        <div class="chart-subtitle">Last 10 data points — Live pipeline feed</div>
+                    </div>
+                    <div class="chart-subtitle" id="last-updated">--</div>
+                </div>
+                <canvas id="tempChart" height="90"></canvas>
+            </div>
+
+            <!-- ── Stats Row ── -->
+            <div class="stats-row">
+                <div class="stat-card">
+                    <div class="stat-icon si-blue">🌡️</div>
+                    <div class="stat-info">
+                        <label>Feels Like</label>
+                        <span id="feelsLike">-- °C</span>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon si-purple">👁️</div>
+                    <div class="stat-info">
+                        <label>Visibility</label>
+                        <span id="visibility">-- km</span>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon si-green">🔵</div>
+                    <div class="stat-info">
+                        <label>Pressure</label>
+                        <span id="pressure">-- hPa</span>
+                    </div>
+                </div>
+            </div>
+
+        </div><!-- /container -->
+
+        <footer>
+            Built with <span>Python · FastAPI · WeatherAPI · Chart.js</span> &nbsp;·&nbsp; LunaOS Intelligence
+            Platform &nbsp;·&nbsp; Developed by <span>Arpita Mahapatra</span>
+        </footer>
+
+    </div><!-- /page -->
+
+    <div class="toast" id="toast">⚠ City not found</div>
+
+    <script>
+        /* ── Clock ── */
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('clock').textContent =
+                now.toLocaleTimeString('en-US', { hour12: false });
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        /* ── Starfield ── */
+        (function () {
+            const canvas = document.getElementById('stars-canvas');
+            const ctx = canvas.getContext('2d');
+            let stars = [];
+            function resize() {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            }
+            function createStars(n) {
+                stars = [];
+                for (let i = 0; i < n; i++) {
+                    stars.push({
+                        x: Math.random() * canvas.width,
+                        y: Math.random() * canvas.height,
+                        r: Math.random() * 1.2 + 0.2,
+                        alpha: Math.random(),
+                        speed: Math.random() * 0.4 + 0.1
+                    });
+                }
+            }
+            function draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                stars.forEach(s => {
+                    s.alpha += (Math.random() - 0.5) * 0.04;
+                    s.alpha = Math.max(0.05, Math.min(0.9, s.alpha));
+                    ctx.beginPath();
+                    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(180, 220, 255, ${s.alpha})`;
+                    ctx.fill();
+                });
+                requestAnimationFrame(draw);
+            }
+            resize();
+            createStars(180);
+            draw();
+            window.addEventListener('resize', () => { resize(); createStars(180); });
+        })();
+
+        /* ── Chart.js ── */
+        let temperatureHistory = [];
+        let timeLabels = [];
+        let currentCity = "Mumbai";
+
+        const chartCtx = document.getElementById("tempChart").getContext("2d");
+        const chart = new Chart(chartCtx, {
+            type: "line",
+            data: {
+                labels: timeLabels,
+                datasets: [{
+                    label: "Temperature (°C)",
+                    data: temperatureHistory,
+                    borderColor: "#a78bfa",
+                    backgroundColor: (ctx) => {
+                        const gradient = ctx.chart.ctx.createLinearGradient(0, 0, 0, 280);
+                        gradient.addColorStop(0, "rgba(167,139,250,0.3)");
+                        gradient.addColorStop(1, "rgba(167,139,250,0)");
+                        return gradient;
+                    },
+                    borderWidth: 2.5,
+                    tension: 0.45,
+                    fill: true,
+                    pointBackgroundColor: "#a78bfa",
+                    pointBorderColor: "#0d0a1a",
+                    pointBorderWidth: 2,
+                    pointRadius: 5,
+                    pointHoverRadius: 8,
+                    pointShadowBlur: 10,
+                    pointShadowColor: "#a78bfa"
+                }]
+            },
+            options: {
+                responsive: true,
+                animation: { duration: 900, easing: 'easeInOutCubic' },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: "rgba(26,18,42,0.92)",
+                        titleColor: "#a78bfa",
+                        bodyColor: "#f5f3ff",
+                        borderColor: "rgba(167,139,250,0.3)",
+                        borderWidth: 1,
+                        padding: 12,
+                        callbacks: {
+                            label: ctx => ` ${ctx.raw} °C`
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { color: "rgba(167,139,250,0.1)" },
+                        ticks: { color: "rgba(216,180,254,0.6)", font: { family: "'JetBrains Mono'", size: 10 } }
+                    },
+                    y: {
+                        grid: { color: "rgba(167,139,250,0.1)" },
+                        ticks: { color: "rgba(216,180,254,0.6)", font: { family: "'JetBrains Mono'", size: 10 } }
+                    }
+                }
+            }
+        });
+
+        /* ── Map Initialization ── */
+        let map;
+        let marker;
+        const initialLat = 19.0760;
+        const initialLon = 72.8777;
+
+        function initMap(lat = initialLat, lon = initialLon) {
+            if (map) return;
+            map = L.map('map', {
+                zoomControl: false,
+                attributionControl: false
+            }).setView([lat, lon], 10);
+
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                maxZoom: 19
+            }).addTo(map);
+
+            L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+            marker = L.marker([lat, lon], {
+                icon: L.divIcon({
+                    className: 'glow-marker-container',
+                    html: '<div class="glow-marker"></div>',
+                    iconSize: [12, 12],
+                    iconAnchor: [6, 6]
+                })
+            }).addTo(map);
+
+            map.on('click', function (e) {
+                const { lat, lng } = e.latlng;
+                fetchWeather(`${lat},${lng}`);
+            });
+        }
+
+        function updateMap(lat, lon) {
+            if (!map) {
+                initMap(lat, lon);
+            } else {
+                map.setView([lat, lon], 10);
+                marker.setLatLng([lat, lon]);
+            }
+        }
+
+        /* ── Weather Fetch ── */
+        const loadingEl = document.getElementById("loading");
+        const toastEl = document.getElementById("toast");
+
+        async function fetchWeather(city = currentCity) {
+            loadingEl.classList.add('show');
+            try {
+                const res = await fetch(`/current-weather?city=${encodeURIComponent(city)}`);
+                if (!res.ok) throw new Error("not found");
+                const d = await res.json();
+
+                document.getElementById("city").innerText = d.city || city;
+                animateTemperature(d.temperature);
+                document.getElementById("condition").innerText = d.condition || "";
+                document.getElementById("humidity").innerText = (d.humidity || "--") + " %";
+                document.getElementById("wind").innerText = (d.wind_kph || "--") + " kph";
+                document.getElementById("region").innerText = d.region || "--";
+                document.getElementById("condition2").innerText = d.condition || "--";
+
+                /* Optional fields — show dash if API doesn't return them */
+                document.getElementById("feelsLike").innerText = d.feels_like != null ? d.feels_like + " °C" : "-- °C";
+                document.getElementById("visibility").innerText = d.visibility != null ? d.visibility + " km" : "-- km";
+                document.getElementById("pressure").innerText = d.pressure != null ? d.pressure + " hPa" : "-- hPa";
+
+                updateChart(d.temperature);
+
+                // Extract coordinates from city name / data if possible, or use fallback
+                // WeatherAPI doesn't return lat/lon in this specific simplified endpoint, 
+                // but we know Mumbai's or can extract from 'city' if it's "lat,lon"
+                if (city.includes(',')) {
+                    const [lat, lon] = city.split(',').map(Number);
+                    if (!isNaN(lat) && !isNaN(lon)) updateMap(lat, lon);
+                } else if (d.city === "Mumbai") {
+                    updateMap(19.0760, 72.8777);
+                }
+
+                document.getElementById('last-updated').textContent =
+                    "Updated " + new Date().toLocaleTimeString();
+
+                currentCity = city; // Persist last successful city to prevent reset on refresh
+
+            } catch (e) {
+                showToast("⚠ " + (city ? `"${city}"` : "City") + " not found");
+            }
+            loadingEl.classList.remove('show');
+        }
+
+        function animateTemperature(newTemp) {
+            const el = document.getElementById("temperature");
+            let cur = 0;
+            const target = parseFloat(newTemp) || 0;
+            const step = target / 40;
+            const timer = setInterval(() => {
+                cur += step;
+                if (cur >= target) { cur = target; clearInterval(timer); }
+                el.innerText = Math.round(cur) + " °C";
+            }, 18);
+        }
+
+        function updateChart(temp) {
+            const now = new Date().toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit' });
+            if (temperatureHistory.length >= 10) {
+                temperatureHistory.shift();
+                timeLabels.shift();
+            }
+            temperatureHistory.push(parseFloat(temp));
+            timeLabels.push(now);
+            chart.update();
+        }
+
+        function searchCity() {
+            const val = document.getElementById("cityInput").value.trim();
+            if (val) { currentCity = val; fetchWeather(val); }
+        }
+
+        document.getElementById("cityInput").addEventListener("keydown", e => {
+            if (e.key === "Enter") searchCity();
+        });
+
+        function showToast(msg) {
+            toastEl.innerText = msg;
+            toastEl.style.display = "block";
+            setTimeout(() => toastEl.style.display = "none", 3500);
+        }
+
+        /* ── Initial Load & Auto-refresh ── */
+        const urlParams = new URLSearchParams(window.location.search);
+        const cityParam = urlParams.get('city');
+        if (cityParam) {
+            currentCity = cityParam;
+            fetchWeather(cityParam);
+        } else {
+            fetchWeather();
+        }
+        setInterval(() => fetchWeather(currentCity), 30000);
+
+        /* ── Ripple on card hover ── */
+        document.querySelectorAll('.card, .stat-card').forEach(card => {
+            card.addEventListener('mousemove', e => {
+                const rect = card.getBoundingClientRect();
+                const x = ((e.clientX - rect.left) / rect.width * 100).toFixed(1);
+                const y = ((e.clientY - rect.top) / rect.height * 100).toFixed(1);
+                card.style.setProperty('--mx', `${x}%`);
+                card.style.setProperty('--my', `${y}%`);
+            });
+        });
+    </script>
+
+    <!-- ── Chatbot Widget ── -->
+    <button id="chat-fab" onclick="toggleChat()" title="Ask WeatherBot">🤖</button>
+    <div id="chat-panel">
+        <div class="chat-header">
+            <div class="chat-avatar">🌦</div>
+            <div>
+                <div class="chat-name">WeatherBot</div>
+                <div class="chat-status-txt">● Online · Dashboard Assistant</div>
+            </div>
+            <button class="chat-close" onclick="toggleChat()">✕</button>
+        </div>
+        <div class="chat-messages" id="chat-messages"></div>
+        <div class="chip-row" id="chip-row"></div>
+        <div class="chat-input-row">
+            <input id="chat-input" type="text" placeholder="Ask about weather or this project...">
+            <button id="chat-send" onclick="sendChatMessage()">➤</button>
+        </div>
+    </div>
+
+    <script>
+        const BOT_KB = [
+            { q: /hello|hi|hey/i, a: "Hey! 👋 I'm WeatherBot. Ask me about the live weather, this project, or the tech stack!" },
+            {
+                q: /weather|current|temp|temperature|city/i, a: () => {
+                    const c = document.getElementById('city')?.innerText;
+                    const t = document.getElementById('temperature')?.innerText;
+                    const cond = document.getElementById('condition')?.innerText;
+                    if (c && c !== 'Initializing...') return `Right now in ${c}: ${t}, ${cond}. 🌦️ Search another city using the box above!`;
+                    return "Weather data is loading... try searching a city in the dashboard! 🌍";
+                }
+            },
+            { q: /humid/i, a: () => `Current humidity: ${document.getElementById('humidity')?.innerText || '--'}. 💧` },
+            { q: /wind/i, a: () => `Wind speed right now: ${document.getElementById('wind')?.innerText || '--'}. 💨` },
+            { q: /region|country|location/i, a: () => `Location region: ${document.getElementById('region')?.innerText || '--'}. 🗺️` },
+            { q: /refresh|update|live|interval/i, a: "The dashboard auto-refreshes every 30 seconds and animates the temperature change smoothly. ⚡" },
+            { q: /chart|graph|trend/i, a: "The temperature trend chart plots the last 10 data points fetched. It uses Chart.js with a gradient fill and live updates. 📈" },
+            { q: /pipeline|etl|extract/i, a: "5-stage pipeline: Extract (WeatherAPI) → Transform → Load (SQLite) → Train (sklearn) → Serve (FastAPI). 🔁" },
+            { q: /stack|tech|built|language/i, a: "🐍 Python · ⚡ FastAPI · 🤖 scikit-learn · 🐼 Pandas · 🗄️ SQLite · 🌦️ WeatherAPI · 📈 Chart.js" },
+            { q: /ml|model|predict/i, a: "GET /predict?humidity=X&wind_kph=Y returns a temperature prediction from the trained LinearRegression model. 🧠" },
+            { q: /api|endpoint|docs/i, a: "Endpoints: / · /dashboard · /current-weather?city=X · /predict?humidity=X&wind_kph=Y · /docs (Swagger UI) ⚡" },
+            { q: /who|author|made|arpita/i, a: "LunaOS was designed and built by Arpita Mahapatra — a data engineer who loves end-to-end ML systems. 👩‍💻" }, ,
+        ];
+
+        const DASH_CHIPS = ['Current weather?', 'Humidity now?', 'Wind speed?', 'How does this work?', 'Tech stack?'];
+
+        let chatOpen = false;
+        const chatPanel = document.getElementById('chat-panel');
+        const chatMsgs = document.getElementById('chat-messages');
+        const chatInput = document.getElementById('chat-input');
+        const chatChips = document.getElementById('chip-row');
+
+        function toggleChat() {
+            chatOpen = !chatOpen;
+            chatPanel.classList.toggle('open', chatOpen);
+            if (chatOpen && chatMsgs.children.length === 0) {
+                setTimeout(() => botReply("Hi! I'm WeatherBot 🤖 I can tell you the live weather, explain this dashboard, or answer questions about the pipeline and stack!"), 300);
+                setTimeout(() => buildChips(), 1000);
+            }
+            if (chatOpen) chatInput.focus();
+        }
+
+        function buildChips() {
+            chatChips.innerHTML = '';
+            DASH_CHIPS.forEach(c => {
+                const el = document.createElement('div');
+                el.className = 'chip'; el.textContent = c;
+                el.onclick = () => { chatInput.value = c; sendChatMessage(); };
+                chatChips.appendChild(el);
+            });
+        }
+
+        function addChatMsg(text, type) {
+            const d = document.createElement('div');
+            d.className = `msg msg-${type}`; d.textContent = text;
+            chatMsgs.appendChild(d);
+            chatMsgs.scrollTop = chatMsgs.scrollHeight;
+        }
+
+        function botReply(text) {
+            const ti = document.createElement('div');
+            ti.className = 'typing-indicator';
+            ti.innerHTML = '<span></span><span></span><span></span>';
+            chatMsgs.appendChild(ti);
+            chatMsgs.scrollTop = chatMsgs.scrollHeight;
+            setTimeout(() => {
+                ti.remove();
+                addChatMsg(typeof text === 'function' ? text() : text, 'bot');
+            }, 850 + Math.random() * 350);
+        }
+
+        function sendChatMessage() {
+            const text = chatInput.value.trim();
+            if (!text) return;
+            addChatMsg(text, 'user');
+            chatInput.value = '';
+            chatChips.innerHTML = '';
+            const match = BOT_KB.find(k => k.q.test(text));
+            const reply = match ? match.a : "I'm not sure about that — try asking about the weather, the pipeline, or the tech stack! 🤔";
+            botReply(reply);
+        }
+
+        chatInput.addEventListener('keydown', e => { if (e.key === 'Enter') sendChatMessage(); });
+    </script>
+
+</body>
+
+</html>

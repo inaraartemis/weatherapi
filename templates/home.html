@@ -1,0 +1,1748 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LunaOS — Real-Time Weather Intelligence Platform</title>
+    <meta name="description"
+        content="An end-to-end real-time weather intelligence platform built with Python, FastAPI, and Machine Learning.">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <style>
+        :root {
+            --bg: #0d0a1a;
+            --bg2: #140d28;
+            --card: rgba(26, 18, 42, 0.72);
+            --blue: #a78bfa;
+            --cyan: #c4b5fd;
+            --purple: #8b5cf6;
+            --green: #d8b4fe;
+            --orange: #f5d0fe;
+            --pink: #f472b6;
+            --border: rgba(167, 139, 250, 0.2);
+            --text: #f5f3ff;
+            --muted: rgba(216, 180, 254, 0.55);
+            --glow-b: 0 0 24px rgba(167, 139, 250, 0.4), 0 0 70px rgba(167, 139, 250, 0.15);
+            --glow-p: 0 0 24px rgba(139, 92, 246, 0.45), 0 0 70px rgba(139, 92, 246, 0.18);
+            --glow-g: 0 0 24px rgba(216, 180, 254, 0.4);
+            --font: 'Inter', sans-serif;
+            --mono: 'JetBrains Mono', monospace;
+        }
+
+        @keyframes bgRotate {
+            0% {
+                background-position: 0% 50%;
+            }
+
+            50% {
+                background-position: 100% 50%;
+            }
+
+            100% {
+                background-position: 0% 50%;
+            }
+        }
+
+        body {
+            font-family: var(--font);
+            background: url('/static/images/lavender_bg.png') no-repeat center center fixed;
+            background-size: cover;
+            color: var(--text);
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            background: rgba(13, 10, 26, 0.65);
+            z-index: -1;
+        }
+
+        /* ── Map Explorer Section ── */
+        #map-explorer {
+            padding: 100px 24px;
+            background: rgba(7, 20, 40, 0.4);
+            border-top: 1px solid var(--border);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .map-explorer-container {
+            max-width: 1100px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 1fr 1.5fr;
+            gap: 40px;
+            align-items: center;
+        }
+
+        @media (max-width: 900px) {
+            .map-explorer-container {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .map-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 12px;
+            height: 450px;
+            backdrop-filter: blur(20px);
+            box-shadow: var(--glow-b);
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.3s ease;
+        }
+
+        .map-card:hover {
+            transform: translateY(-5px);
+            box-shadow: var(--glow-p);
+        }
+
+        #home-map {
+            width: 100%;
+            height: 100%;
+            border-radius: 12px;
+        }
+
+        .leaflet-container {
+            background: var(--bg) !important;
+        }
+
+        .leaflet-map-pane canvas {
+            filter: brightness(0.6) invert(1) contrast(3) hue-rotate(200deg) saturate(0.3) brightness(0.7);
+        }
+
+        .glow-marker {
+            background: var(--blue);
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            border: 2px solid #fff;
+            box-shadow: 0 0 15px var(--blue), 0 0 30px var(--blue);
+        }
+
+        /* ── Background layers ── */
+        #bg-canvas,
+        .grid-overlay,
+        .blob {
+            display: none !important;
+        }
+
+        .grid-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            background-image:
+                linear-gradient(rgba(0, 198, 255, 0.025) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 198, 255, 0.025) 1px, transparent 1px);
+            background-size: 64px 64px;
+        }
+
+        .blob {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(100px);
+            z-index: 0;
+            pointer-events: none;
+            animation: breathe 9s ease-in-out infinite alternate;
+        }
+
+        .b1 {
+            width: 600px;
+            height: 600px;
+            background: rgba(0, 198, 255, 0.06);
+            top: -150px;
+            left: -150px;
+        }
+
+        .b2 {
+            width: 500px;
+            height: 500px;
+            background: rgba(127, 90, 240, 0.07);
+            bottom: -120px;
+            right: -120px;
+            animation-delay: -5s;
+        }
+
+        .b3 {
+            width: 350px;
+            height: 350px;
+            background: rgba(34, 211, 165, 0.05);
+            top: 45%;
+            left: 45%;
+            animation-delay: -2s;
+        }
+
+        @keyframes breathe {
+            from {
+                transform: scale(1);
+                opacity: 0.7;
+            }
+
+            to {
+                transform: scale(1.2);
+                opacity: 1;
+            }
+        }
+
+        /* ── Layout ── */
+        .page {
+            position: relative;
+            z-index: 1;
+        }
+
+        /* ── Nav ── */
+        nav {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 18px 52px;
+            border-bottom: 1px solid var(--border);
+            background: rgba(4, 13, 26, 0.85);
+            backdrop-filter: blur(24px);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .nav-logo {
+            font-size: 19px;
+            font-weight: 800;
+            color: var(--blue);
+            text-shadow: 0 0 20px rgba(0, 198, 255, 0.6);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+        }
+
+        .nav-icon {
+            font-size: 26px;
+            animation: float 3s ease-in-out infinite;
+            display: inline-block;
+        }
+
+        @keyframes float {
+
+            0%,
+            100% {
+                transform: translateY(0)
+            }
+
+            50% {
+                transform: translateY(-5px)
+            }
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 10px;
+        }
+
+        .nav-links a {
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 600;
+            letter-spacing: 0.04em;
+            padding: 8px 18px;
+            border-radius: 8px;
+            border: 1px solid transparent;
+            transition: all 0.3s;
+            color: var(--muted);
+        }
+
+        .nav-links a:hover {
+            color: var(--blue);
+            border-color: rgba(0, 198, 255, 0.3);
+            background: rgba(0, 198, 255, 0.06);
+        }
+
+        .nav-links a.cta {
+            color: var(--bg);
+            background: linear-gradient(135deg, var(--blue), var(--purple));
+            border: none;
+            box-shadow: var(--glow-b);
+        }
+
+        .nav-links a.cta:hover {
+            filter: brightness(1.15);
+        }
+
+        /* ── Hero ── */
+        .hero {
+            min-height: 92vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 80px 24px 60px;
+        }
+
+        .hero-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-family: var(--mono);
+            font-size: 11px;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            color: var(--cyan);
+            border: 1px solid rgba(15, 240, 252, 0.25);
+            padding: 6px 18px;
+            border-radius: 20px;
+            margin-bottom: 28px;
+            background: rgba(15, 240, 252, 0.05);
+            animation: fadeUp 0.7s ease both;
+        }
+
+        .badge-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--cyan);
+            box-shadow: 0 0 8px var(--cyan);
+            animation: pulse-dot 1.4s ease infinite;
+        }
+
+        @keyframes pulse-dot {
+
+            0%,
+            100% {
+                opacity: 1;
+                transform: scale(1)
+            }
+
+            50% {
+                opacity: 0.4;
+                transform: scale(0.6)
+            }
+        }
+
+        .hero h1 {
+            font-size: clamp(42px, 7vw, 88px);
+            font-weight: 900;
+            line-height: 1.05;
+            letter-spacing: -0.03em;
+            background: linear-gradient(135deg, #fff 0%, var(--blue) 40%, var(--purple) 80%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 20px;
+            animation: fadeUp 0.7s 0.1s ease both;
+        }
+
+        .hero-sub {
+            font-size: clamp(15px, 2.5vw, 20px);
+            color: var(--muted);
+            max-width: 640px;
+            line-height: 1.7;
+            font-weight: 400;
+            margin-bottom: 44px;
+            animation: fadeUp 0.7s 0.2s ease both;
+        }
+
+        .hero-buttons {
+            display: flex;
+            gap: 14px;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-bottom: 60px;
+            animation: fadeUp 0.7s 0.3s ease both;
+        }
+
+        .btn {
+            padding: 14px 30px;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 700;
+            font-family: var(--font);
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s ease;
+            letter-spacing: 0.02em;
+            border: none;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--blue), var(--purple));
+            color: #fff;
+            box-shadow: var(--glow-b);
+        }
+
+        .btn-primary:hover {
+            filter: brightness(1.12);
+            transform: translateY(-2px);
+        }
+
+        .btn-outline {
+            background: transparent;
+            color: var(--blue);
+            border: 1px solid rgba(0, 198, 255, 0.35);
+        }
+
+        .btn-outline:hover {
+            background: rgba(0, 198, 255, 0.08);
+            box-shadow: var(--glow-b);
+            transform: translateY(-2px);
+        }
+
+        /* ── Hero Metrics Strip ── */
+        .hero-metrics {
+            display: flex;
+            gap: 40px;
+            flex-wrap: wrap;
+            justify-content: center;
+            animation: fadeUp 0.7s 0.4s ease both;
+        }
+
+        .hm-item {
+            text-align: center;
+        }
+
+        .hm-val {
+            font-size: 28px;
+            font-weight: 800;
+            font-family: var(--mono);
+            color: var(--blue);
+            text-shadow: 0 0 18px rgba(0, 198, 255, 0.5);
+            display: block;
+        }
+
+        .hm-label {
+            font-size: 11px;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-top: 4px;
+        }
+
+        @keyframes fadeUp {
+            from {
+                opacity: 0;
+                transform: translateY(24px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* ── Section Shared ── */
+        section {
+            padding: 90px 24px;
+        }
+
+        .section-inner {
+            max-width: 1180px;
+            margin: 0 auto;
+        }
+
+        .section-tag {
+            display: inline-block;
+            font-family: var(--mono);
+            font-size: 11px;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            color: var(--purple);
+            border: 1px solid rgba(127, 90, 240, 0.25);
+            padding: 5px 14px;
+            border-radius: 20px;
+            margin-bottom: 14px;
+            background: rgba(127, 90, 240, 0.06);
+        }
+
+        .section-title {
+            font-size: clamp(28px, 4vw, 42px);
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            line-height: 1.15;
+            margin-bottom: 14px;
+        }
+
+        .section-desc {
+            color: var(--muted);
+            font-size: 16px;
+            line-height: 1.7;
+            max-width: 580px;
+            margin-bottom: 52px;
+        }
+
+        /* ── About / Overview ── */
+        #about {
+            background: transparent;
+        }
+
+        .about-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 40px;
+            align-items: start;
+        }
+
+        @media (max-width: 800px) {
+            .about-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .about-text p {
+            color: var(--muted);
+            font-size: 15px;
+            line-height: 1.8;
+            margin-bottom: 18px;
+        }
+
+        .about-text p strong {
+            color: var(--text);
+            font-weight: 600;
+        }
+
+        .about-text p .hl {
+            color: var(--blue);
+            font-weight: 600;
+        }
+
+        .about-terminal {
+            background: rgba(6, 18, 42, 0.85);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: var(--glow-b);
+        }
+
+        .terminal-bar {
+            background: rgba(0, 198, 255, 0.06);
+            border-bottom: 1px solid var(--border);
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .dot {
+            width: 11px;
+            height: 11px;
+            border-radius: 50%;
+        }
+
+        .dot-r {
+            background: #ff5f56;
+        }
+
+        .dot-y {
+            background: #ffbd2e;
+        }
+
+        .dot-g {
+            background: #27c93f;
+        }
+
+        .terminal-title {
+            font-family: var(--mono);
+            font-size: 12px;
+            color: var(--muted);
+            margin-left: auto;
+        }
+
+        .terminal-body {
+            padding: 20px;
+            font-family: var(--mono);
+            font-size: 13px;
+            line-height: 2;
+        }
+
+        .t-cmd {
+            color: var(--green);
+        }
+
+        .t-key {
+            color: var(--blue);
+        }
+
+        .t-val {
+            color: var(--cyan);
+        }
+
+        .t-comment {
+            color: var(--muted);
+        }
+
+        .t-arrow {
+            color: var(--purple);
+        }
+
+        /* ── Features ── */
+        #features {
+            border-top: 1px solid var(--border);
+            border-bottom: 1px solid var(--border);
+            background: rgba(7, 20, 40, 0.4);
+        }
+
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+        }
+
+        @media (max-width: 900px) {
+            .features-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 560px) {
+            .features-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .feat-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 28px 24px;
+            backdrop-filter: blur(16px);
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.35s cubic-bezier(.23, 1, .32, 1), box-shadow 0.35s ease, border-color 0.35s ease;
+        }
+
+        .feat-card::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.035) 0%, transparent 55%);
+            border-radius: inherit;
+        }
+
+        .feat-card:hover {
+            transform: translateY(-6px);
+        }
+
+        .feat-card:nth-child(1):hover {
+            box-shadow: var(--glow-b);
+            border-color: rgba(0, 198, 255, 0.35);
+        }
+
+        .feat-card:nth-child(2):hover {
+            box-shadow: var(--glow-p);
+            border-color: rgba(127, 90, 240, 0.35);
+        }
+
+        .feat-card:nth-child(3):hover {
+            box-shadow: var(--glow-g);
+            border-color: rgba(34, 211, 165, 0.35);
+        }
+
+        .feat-card:nth-child(4):hover {
+            box-shadow: 0 0 24px rgba(255, 140, 66, 0.35);
+            border-color: rgba(255, 140, 66, 0.35);
+        }
+
+        .feat-card:nth-child(5):hover {
+            box-shadow: 0 0 24px rgba(244, 114, 182, 0.35);
+            border-color: rgba(244, 114, 182, 0.35);
+        }
+
+        .feat-card:nth-child(6):hover {
+            box-shadow: var(--glow-b);
+            border-color: rgba(0, 198, 255, 0.35);
+        }
+
+        .feat-icon {
+            font-size: 34px;
+            margin-bottom: 16px;
+            display: block;
+        }
+
+        .feat-title {
+            font-size: 16px;
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
+
+        .feat-desc {
+            font-size: 13px;
+            color: var(--muted);
+            line-height: 1.7;
+        }
+
+        /* ── Pipeline ── */
+        #pipeline {}
+
+        .pipeline-steps {
+            display: flex;
+            align-items: center;
+            gap: 0;
+            overflow-x: auto;
+            padding-bottom: 16px;
+        }
+
+        .pipe-step {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 22px 20px;
+            min-width: 170px;
+            backdrop-filter: blur(16px);
+            text-align: center;
+            flex-shrink: 0;
+            transition: box-shadow 0.3s, border-color 0.3s;
+        }
+
+        .pipe-step:hover {
+            box-shadow: var(--glow-b);
+            border-color: rgba(0, 198, 255, 0.35);
+        }
+
+        .pipe-step .ps-icon {
+            font-size: 28px;
+            display: block;
+            margin-bottom: 10px;
+        }
+
+        .pipe-step .ps-name {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text);
+            margin-bottom: 4px;
+        }
+
+        .pipe-step .ps-tech {
+            font-size: 11px;
+            font-family: var(--mono);
+            color: var(--muted);
+        }
+
+        .pipe-arrow {
+            font-size: 18px;
+            color: var(--blue);
+            text-shadow: 0 0 10px rgba(0, 198, 255, 0.6);
+            padding: 0 10px;
+            flex-shrink: 0;
+            animation: arrowFlow 1.6s ease-in-out infinite alternate;
+        }
+
+        @keyframes arrowFlow {
+            from {
+                opacity: 0.4;
+                transform: translateX(-3px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateX(3px);
+            }
+        }
+
+        /* ── Tech Stack ── */
+        #stack {
+            background: rgba(7, 20, 40, 0.4);
+            border-top: 1px solid var(--border);
+        }
+
+        .stack-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+            gap: 14px;
+        }
+
+        .stack-badge {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 16px 14px;
+            text-align: center;
+            backdrop-filter: blur(16px);
+            transition: all 0.3s ease;
+        }
+
+        .stack-badge:hover {
+            border-color: rgba(0, 198, 255, 0.35);
+            box-shadow: var(--glow-b);
+            transform: translateY(-3px);
+        }
+
+        .stack-badge .sb-icon {
+            font-size: 26px;
+            display: block;
+            margin-bottom: 8px;
+        }
+
+        .stack-badge .sb-name {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text);
+        }
+
+        .stack-badge .sb-role {
+            font-size: 10px;
+            color: var(--muted);
+            font-family: var(--mono);
+            margin-top: 3px;
+        }
+
+        /* ── Author ── */
+        #author {
+            border-top: 1px solid var(--border);
+            text-align: center;
+            padding: 80px 24px;
+        }
+
+        .author-card {
+            max-width: 520px;
+            margin: 0 auto;
+            background: var(--card);
+            border: 1px solid rgba(127, 90, 240, 0.25);
+            border-radius: 24px;
+            padding: 44px 36px;
+            backdrop-filter: blur(20px);
+            box-shadow: var(--glow-p);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .author-card::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(127, 90, 240, 0.07) 0%, transparent 60%);
+            border-radius: inherit;
+        }
+
+        .author-avatar {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--blue), var(--purple));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 34px;
+            margin: 0 auto 20px;
+            box-shadow: 0 0 30px rgba(127, 90, 240, 0.5);
+        }
+
+        .author-name {
+            font-size: 28px;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            background: linear-gradient(135deg, #fff, var(--purple), var(--blue));
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 8px;
+        }
+
+        .author-title {
+            font-size: 13px;
+            color: var(--muted);
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            font-family: var(--mono);
+            margin-bottom: 20px;
+        }
+
+        .author-bio {
+            font-size: 14px;
+            color: var(--muted);
+            line-height: 1.7;
+            margin-bottom: 24px;
+        }
+
+        .author-tags {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .atag {
+            font-size: 11px;
+            font-family: var(--mono);
+            padding: 5px 12px;
+            border-radius: 20px;
+            border: 1px solid rgba(0, 198, 255, 0.25);
+            color: var(--blue);
+            background: rgba(0, 198, 255, 0.06);
+        }
+
+        /* ── Footer ── */
+        footer {
+            text-align: center;
+            padding: 28px;
+            border-top: 1px solid var(--border);
+            font-family: var(--mono);
+            font-size: 11px;
+            color: var(--muted);
+            letter-spacing: 0.06em;
+        }
+
+        footer .hl {
+            color: var(--blue);
+        }
+
+        /* ── Scroll hint ── */
+        .scroll-hint {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+            margin-top: 50px;
+            animation: fadeUp 0.7s 0.6s ease both;
+        }
+
+        .scroll-hint span {
+            font-size: 11px;
+            color: var(--muted);
+            letter-spacing: 0.1em;
+            font-family: var(--mono);
+        }
+
+        .scroll-line {
+            width: 1px;
+            height: 50px;
+            background: linear-gradient(to bottom, var(--blue), transparent);
+            animation: scrollAnim 1.6s ease-in-out infinite;
+        }
+
+        @keyframes scrollAnim {
+
+            0%,
+            100% {
+                opacity: 0.3;
+                transform: scaleY(0.7)
+            }
+
+            50% {
+                opacity: 1;
+                transform: scaleY(1)
+            }
+        }
+
+        /* ── Chatbot ── */
+        #chat-fab {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            z-index: 500;
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #00c6ff, #7f5af0);
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 0 28px rgba(0, 198, 255, 0.5), 0 0 60px rgba(127, 90, 240, 0.25);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            transition: transform 0.3s, box-shadow 0.3s;
+            animation: fabPulse 3s ease-in-out infinite;
+        }
+
+        #chat-fab:hover {
+            transform: scale(1.12);
+            box-shadow: 0 0 40px rgba(0, 198, 255, 0.7);
+        }
+
+        @keyframes fabPulse {
+
+            0%,
+            100% {
+                box-shadow: 0 0 28px rgba(0, 198, 255, 0.5), 0 0 60px rgba(127, 90, 240, 0.25);
+            }
+
+            50% {
+                box-shadow: 0 0 44px rgba(0, 198, 255, 0.75), 0 0 80px rgba(127, 90, 240, 0.4);
+            }
+        }
+
+        #chat-panel {
+            position: fixed;
+            bottom: 100px;
+            right: 30px;
+            z-index: 500;
+            width: 340px;
+            height: 480px;
+            background: rgba(6, 18, 42, 0.95);
+            border: 1px solid rgba(0, 198, 255, 0.2);
+            border-radius: 20px;
+            backdrop-filter: blur(24px);
+            box-shadow: 0 0 40px rgba(0, 198, 255, 0.18), 0 24px 60px rgba(0, 0, 0, 0.6);
+            display: flex;
+            flex-direction: column;
+            transform: translateY(20px) scale(0.95);
+            opacity: 0;
+            pointer-events: none;
+            transition: transform 0.35s cubic-bezier(.23, 1, .32, 1), opacity 0.3s ease;
+        }
+
+        #chat-panel.open {
+            transform: translateY(0) scale(1);
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .chat-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 16px 18px;
+            border-bottom: 1px solid rgba(0, 198, 255, 0.12);
+            background: rgba(0, 198, 255, 0.05);
+            border-radius: 20px 20px 0 0;
+        }
+
+        .chat-avatar {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #00c6ff, #7f5af0);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            flex-shrink: 0;
+            box-shadow: 0 0 12px rgba(0, 198, 255, 0.5);
+        }
+
+        .chat-name {
+            font-size: 14px;
+            font-weight: 700;
+            color: #e0f2fe;
+        }
+
+        .chat-status-txt {
+            font-size: 10px;
+            color: #22d3a5;
+            font-family: var(--mono);
+        }
+
+        .chat-close {
+            margin-left: auto;
+            background: none;
+            border: none;
+            color: rgba(180, 210, 240, 0.4);
+            font-size: 18px;
+            cursor: pointer;
+            line-height: 1;
+            transition: color 0.2s;
+        }
+
+        .chat-close:hover {
+            color: #e0f2fe;
+        }
+
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            scroll-behavior: smooth;
+        }
+
+        .chat-messages::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        .chat-messages::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .chat-messages::-webkit-scrollbar-thumb {
+            background: rgba(0, 198, 255, 0.25);
+            border-radius: 4px;
+        }
+
+        .msg {
+            max-width: 82%;
+            padding: 10px 14px;
+            border-radius: 14px;
+            font-size: 13px;
+            line-height: 1.55;
+            animation: msgPop 0.25s ease;
+        }
+
+        @keyframes msgPop {
+            from {
+                opacity: 0;
+                transform: translateY(8px)
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0)
+            }
+        }
+
+        .msg-bot {
+            background: rgba(0, 198, 255, 0.08);
+            border: 1px solid rgba(0, 198, 255, 0.18);
+            color: #e0f2fe;
+            align-self: flex-start;
+            border-bottom-left-radius: 4px;
+        }
+
+        .msg-user {
+            background: linear-gradient(135deg, rgba(0, 198, 255, 0.18), rgba(127, 90, 240, 0.18));
+            border: 1px solid rgba(127, 90, 240, 0.25);
+            color: #e0f2fe;
+            align-self: flex-end;
+            border-bottom-right-radius: 4px;
+        }
+
+        .typing-indicator {
+            display: flex;
+            gap: 4px;
+            align-items: center;
+            padding: 10px 14px;
+            background: rgba(0, 198, 255, 0.06);
+            border: 1px solid rgba(0, 198, 255, 0.14);
+            border-radius: 14px;
+            border-bottom-left-radius: 4px;
+            align-self: flex-start;
+        }
+
+        .typing-indicator span {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #00c6ff;
+            animation: typingBounce 1.1s ease infinite;
+        }
+
+        .typing-indicator span:nth-child(2) {
+            animation-delay: 0.18s
+        }
+
+        .typing-indicator span:nth-child(3) {
+            animation-delay: 0.36s
+        }
+
+        @keyframes typingBounce {
+
+            0%,
+            80%,
+            100% {
+                transform: translateY(0);
+                opacity: 0.4
+            }
+
+            40% {
+                transform: translateY(-5px);
+                opacity: 1
+            }
+        }
+
+        .chip-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            padding: 0 14px 10px;
+        }
+
+        .chip {
+            font-size: 11px;
+            font-family: var(--mono);
+            padding: 5px 11px;
+            border-radius: 20px;
+            border: 1px solid rgba(0, 198, 255, 0.28);
+            color: #00c6ff;
+            background: rgba(0, 198, 255, 0.06);
+            cursor: pointer;
+            transition: all 0.25s;
+            white-space: nowrap;
+        }
+
+        .chip:hover {
+            background: rgba(0, 198, 255, 0.16);
+            box-shadow: 0 0 10px rgba(0, 198, 255, 0.3);
+        }
+
+        .chat-input-row {
+            display: flex;
+            gap: 0;
+            border-top: 1px solid rgba(0, 198, 255, 0.12);
+            padding: 10px;
+        }
+
+        #chat-input {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(0, 198, 255, 0.18);
+            border-right: none;
+            border-radius: 10px 0 0 10px;
+            color: #e0f2fe;
+            font-family: var(--mono);
+            font-size: 12px;
+            padding: 9px 12px;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+
+        #chat-input:focus {
+            border-color: rgba(0, 198, 255, 0.5);
+        }
+
+        #chat-input::placeholder {
+            color: rgba(180, 210, 240, 0.35);
+        }
+
+        #chat-send {
+            padding: 9px 14px;
+            background: linear-gradient(135deg, #00c6ff, #7f5af0);
+            border: none;
+            border-radius: 0 10px 10px 0;
+            color: #fff;
+            font-size: 15px;
+            cursor: pointer;
+            transition: filter 0.2s;
+        }
+
+        #chat-send:hover {
+            filter: brightness(1.15);
+        }
+    </style>
+</head>
+
+<body>
+
+    <canvas id="bg-canvas"></canvas>
+    <div class="grid-overlay"></div>
+    <div class="blob b1"></div>
+    <div class="blob b2"></div>
+    <div class="blob b3"></div>
+
+    <div class="page">
+
+        <!-- ── Nav ── -->
+        <nav>
+            <a class="nav-logo" href="/">
+                <span class="nav-icon">🌐</span> LunaOS
+            </a>
+            <div class="nav-links">
+                <a href="#about">About</a>
+                <a href="#features">Features</a>
+                <a href="#pipeline">Pipeline</a>
+                <a href="#stack">Stack</a>
+                <a href="/dashboard" class="cta">Launch Dashboard →</a>
+            </div>
+        </nav>
+
+        <!-- ── Hero ── -->
+        <section class="hero">
+            <div class="hero-badge">
+                <div class="badge-dot"></div>End-to-End ML Weather Pipeline
+            </div>
+            <h1>Real-Time Weather<br>Intelligence Platform</h1>
+            <p class="hero-sub">
+                A full-stack data engineering and machine learning project that ingests live weather data,
+                processes it through an automated pipeline, and surfaces insights through an interactive dashboard.
+            </p>
+            <div class="hero-buttons">
+                <a href="/dashboard" class="btn btn-primary">🚀 Open Dashboard</a>
+                <a href="#about" class="btn btn-outline">Learn More ↓</a>
+            </div>
+            <div class="hero-metrics">
+                <div class="hm-item">
+                    <span class="hm-val">30s</span>
+                    <div class="hm-label">Refresh Rate</div>
+                </div>
+                <div class="hm-item">
+                    <span class="hm-val">Live</span>
+                    <div class="hm-label">Data Source</div>
+                </div>
+                <div class="hm-item">
+                    <span class="hm-val">ML</span>
+                    <div class="hm-label">Predictions</div>
+                </div>
+                <div class="hm-item">
+                    <span class="hm-val">REST</span>
+                    <div class="hm-label">API Ready</div>
+                </div>
+            </div>
+            <div class="scroll-hint">
+                <span>SCROLL</span>
+                <div class="scroll-line"></div>
+            </div>
+        </section>
+
+        <!-- ── About ── -->
+        <section id="about">
+            <div class="section-inner">
+                <div class="about-grid">
+                    <div class="about-text">
+                        <div class="section-tag">// ABOUT THE PROJECT</div>
+                        <h2 class="section-title">What is<br>LunaOS?</h2>
+                        <p>
+                            <strong>LunaOS</strong> is an <span class="hl">end-to-end data engineering project</span>
+                            designed to demonstrate real-world skills in data extraction, transformation, storage,
+                            machine learning, and API development.
+                        </p>
+                        <p>
+                            The platform fetches <strong>live weather data</strong> from WeatherAPI, processes it
+                            through a modular <span class="hl">ETL pipeline</span>, stores it in a structured
+                            database, and trains a <strong>regression model</strong> to predict temperature
+                            based on atmospheric conditions.
+                        </p>
+                        <p>
+                            A <span class="hl">FastAPI backend</span> exposes REST endpoints for current weather
+                            and ML predictions, while the <strong>interactive dashboard</strong> visualises
+                            everything in real time — auto-refreshing every 30 seconds.
+                        </p>
+                        <p>
+                            This project showcases a complete <span class="hl">data + ML + backend + frontend</span>
+                            stack, making it a strong showcase piece for data engineering and MLOps roles.
+                        </p>
+                    </div>
+                    <div class="about-terminal">
+                        <div class="terminal-bar">
+                            <div class="dot dot-r"></div>
+                            <div class="dot dot-y"></div>
+                            <div class="dot dot-g"></div>
+                            <div class="terminal-title">pipeline.py</div>
+                        </div>
+                        <div class="terminal-body">
+                            <div><span class="t-comment"># LunaOS Pipeline Output</span></div>
+                            <div><span class="t-cmd">$</span> python pipeline.py</div>
+                            <div></div>
+                            <div><span class="t-arrow">→</span> <span class="t-key">EXTRACT</span> <span
+                                    class="t-val">WeatherAPI · Mumbai</span></div>
+                            <div><span class="t-arrow">→</span> <span class="t-key">TRANSFORM</span> <span
+                                    class="t-val">Parsing JSON fields</span></div>
+                            <div><span class="t-arrow">→</span> <span class="t-key">LOAD</span> <span
+                                    class="t-val">Inserting to DB ✓</span></div>
+                            <div><span class="t-arrow">→</span> <span class="t-key">TRAIN</span> <span
+                                    class="t-val">LinearRegression fit ✓</span></div>
+                            <div><span class="t-arrow">→</span> <span class="t-key">SERVE</span> <span
+                                    class="t-val">FastAPI · :8000</span></div>
+                            <div></div>
+                            <div><span class="t-comment"># /current-weather response</span></div>
+                            <div><span class="t-key">city</span> <span class="t-arrow">→</span> <span
+                                    class="t-val">"Mumbai"</span></div>
+                            <div><span class="t-key">temperature</span> <span class="t-arrow">→</span> <span
+                                    class="t-val">32.4 °C</span></div>
+                            <div><span class="t-key">humidity</span> <span class="t-arrow">→</span> <span
+                                    class="t-val">78 %</span></div>
+                            <div><span class="t-key">wind_kph</span> <span class="t-arrow">→</span> <span
+                                    class="t-val">14.2 kph</span></div>
+                            <div><span class="t-key">condition</span> <span class="t-arrow">→</span> <span
+                                    class="t-val">"Partly Cloudy"</span></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ── Features ── -->
+        <section id="features">
+            <div class="section-inner">
+                <div class="section-tag">// CAPABILITIES</div>
+                <h2 class="section-title">Core Features</h2>
+                <p class="section-desc">Everything built from scratch — no boilerplate, no bloat. Just clean,
+                    production-quality code.</p>
+                <div class="features-grid">
+                    <div class="feat-card">
+                        <span class="feat-icon">🌐</span>
+                        <div class="feat-title">Global Sensor Mesh</div>
+                        <p class="feat-desc">High-precision atmospheric polling across global coordinates with real-time
+                            mapping.</p>
+                    </div>
+                    <div class="feat-card">
+                        <span class="feat-icon">🧠</span>
+                        <div class="feat-title">ML Predictive Core</div>
+                        <p class="feat-desc">LinearRegression model trained on historical signals to forecast thermal
+                            variations.</p>
+                    </div>
+                    <div class="feat-card">
+                        <span class="feat-icon">⚡</span>
+                        <div class="feat-title">FastAPI Backend</div>
+                        <p class="feat-desc">High-concurrency async architecture serving real-time weather and ML
+                            telemetry.</p>
+                    </div>
+                    <div class="feat-card">
+                        <span class="feat-icon">🔁</span>
+                        <div class="feat-title">Automated Data Fabric</div>
+                        <p class="feat-desc">Production-grade ETL pipeline handling extraction, cleaning, and
+                            persistence.</p>
+                    </div>
+                    <div class="feat-card">
+                        <span class="feat-icon">📊</span>
+                        <div class="feat-title">Deep Analytics Hub</div>
+                        <p class="feat-desc">Interactive Glassmorphism dashboard with live trend charts and KPI
+                            monitors.</p>
+                    </div>
+                    <div class="feat-card">
+                        <span class="feat-icon">🗄️</span>
+                        <div class="feat-title">Persistent Intelligence</div>
+                        <p class="feat-desc">Structured SQLite storage building a temporal dataset for continuous model
+                            refinement.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ── Pipeline Diagram ── -->
+        <section id="pipeline">
+            <div class="section-inner">
+                <div class="section-tag">// ARCHITECTURE</div>
+                <h2 class="section-title">Data Pipeline Flow</h2>
+                <p class="section-desc">Each component is a dedicated Python module — clean separation of concerns
+                    throughout.</p>
+                <div class="pipeline-steps">
+                    <div class="pipe-step">
+                        <span class="ps-icon">🌍</span>
+                        <div class="ps-name">WeatherAPI</div>
+                        <div class="ps-tech">External Source</div>
+                    </div>
+                    <div class="pipe-arrow">→</div>
+                    <div class="pipe-step">
+                        <span class="ps-icon">📥</span>
+                        <div class="ps-name">Extract</div>
+                        <div class="ps-tech">extract.py</div>
+                    </div>
+                    <div class="pipe-arrow">→</div>
+                    <div class="pipe-step">
+                        <span class="ps-icon">⚙️</span>
+                        <div class="ps-name">Transform</div>
+                        <div class="ps-tech">pipeline.py</div>
+                    </div>
+                    <div class="pipe-arrow">→</div>
+                    <div class="pipe-step">
+                        <span class="ps-icon">🗄️</span>
+                        <div class="ps-name">Load</div>
+                        <div class="ps-tech">SQLite / DB</div>
+                    </div>
+                    <div class="pipe-arrow">→</div>
+                    <div class="pipe-step">
+                        <span class="ps-icon">🧠</span>
+                        <div class="ps-name">Train Model</div>
+                        <div class="ps-tech">model.py</div>
+                    </div>
+                    <div class="pipe-arrow">→</div>
+                    <div class="pipe-step">
+                        <span class="ps-icon">🚀</span>
+                        <div class="ps-name">Serve API</div>
+                        <div class="ps-tech">app.py · FastAPI</div>
+                    </div>
+                    <div class="pipe-arrow">→</div>
+                    <div class="pipe-step">
+                        <span class="ps-icon">📊</span>
+                        <div class="ps-name">Dashboard</div>
+                        <div class="ps-tech">dashboard.html</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ── Map Explorer ── -->
+        <section id="map-explorer">
+            <div class="map-explorer-container">
+                <div class="map-info">
+                    <div class="section-tag">// INTERACTIVE EXPLORER</div>
+                    <h2 class="section-title">Explore the<br>Global Atmosphere</h2>
+                    <p class="section-desc">Click anywhere on the map to instantly jump to the deep intelligence
+                        dashboard for that region. Experience the fusion of satellite data and predictive ML.</p>
+                    <div class="hero-buttons" style="justify-content: flex-start;">
+                        <a href="/dashboard" class="btn btn-primary">Go to Dashboard</a>
+                    </div>
+                </div>
+                <div class="map-card">
+                    <div id="home-map"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ── Tech Stack ── -->
+        <section id="stack">
+            <div class="section-inner">
+                <div class="section-tag">// TECH STACK</div>
+                <h2 class="section-title">Built With</h2>
+                <p class="section-desc">Production-grade tools used across every layer of the stack.</p>
+                <div class="stack-grid">
+                    <div class="stack-badge">
+                        <span class="sb-icon">🐍</span>
+                        <div class="sb-name">Python</div>
+                        <div class="sb-role">Core Engine</div>
+                    </div>
+                    <div class="stack-badge">
+                        <span class="sb-icon">⚡</span>
+                        <div class="sb-name">FastAPI</div>
+                        <div class="sb-role">Backend API</div>
+                    </div>
+                    <div class="stack-badge">
+                        <span class="sb-icon">🧠</span>
+                        <div class="sb-name">Scikit-Learn</div>
+                        <div class="sb-role">ML Model</div>
+                    </div>
+                    <div class="stack-badge">
+                        <span class="sb-icon">🗄️</span>
+                        <div class="sb-name">SQLite</div>
+                        <div class="sb-role">Data Storage</div>
+                    </div>
+                    <div class="stack-badge">
+                        <span class="sb-icon">📈</span>
+                        <div class="sb-name">Chart.js</div>
+                        <div class="sb-role">Visualisation</div>
+                    </div>
+                    <div class="stack-badge">
+                        <span class="sb-icon">🌐</span>
+                        <div class="sb-name">HTML/CSS/JS</div>
+                        <div class="sb-role">Frontend</div>
+                    </div>
+                    <div class="stack-badge">
+                        <span class="sb-icon">🗺️</span>
+                        <div class="sb-name">Leaflet.js</div>
+                        <div class="sb-role">Mapping</div>
+                    </div>
+                    <div class="stack-badge">
+                        <span class="sb-icon">🔣</span>
+                        <div class="sb-name">Jinja2</div>
+                        <div class="sb-role">Templating</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ── Author ── -->
+        <section id="author">
+            <div class="section-tag">// BUILT BY</div>
+            <br>
+            <div class="author-card">
+                <div class="author-avatar">👩‍💻</div>
+                <div class="author-name">Arpita Mahapatra</div>
+                <div class="author-title">Data Engineer &amp; ML Enthusiast</div>
+                <p class="author-bio">
+                    Designed and developed LunaOS end-to-end — from the high-throughput data pipeline and ML
+                    architecture
+                    to the responsive Glassmorphism dashboard. Passionate about engineering scalable
+                    systems that transform raw environmental signals into actionable, real-time intelligence.
+                </p>
+                <div class="author-tags">
+                    <span class="atag">Python</span>
+                    <span class="atag">Data Engineering</span>
+                    <span class="atag">Machine Learning</span>
+                    <span class="atag">FastAPI</span>
+                    <span class="atag">ETL Pipelines</span>
+                </div>
+            </div>
+        </section>
+
+        <footer>
+            LunaOS Intelligence Platform &nbsp;·&nbsp; Built by <span class="hl">Arpita Mahapatra</span>
+            &nbsp;·&nbsp; Python · FastAPI · scikit-learn · WeatherAPI
+        </footer>
+
+    </div><!-- /page -->
+
+    <script>
+        /* ── Starfield ── */
+        (function () {
+            const canvas = document.getElementById('bg-canvas');
+            const ctx = canvas.getContext('2d');
+            let stars = [];
+            function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+            function createStars(n) {
+                stars = [];
+                for (let i = 0; i < n; i++) stars.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    r: Math.random() * 1.1 + 0.15,
+                    a: Math.random()
+                });
+            }
+            function draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                stars.forEach(s => {
+                    s.a += (Math.random() - 0.5) * 0.03;
+                    s.a = Math.max(0.05, Math.min(0.85, s.a));
+                    ctx.beginPath();
+                    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(180,220,255,${s.a})`;
+                    ctx.fill();
+                });
+                requestAnimationFrame(draw);
+            }
+            resize(); createStars(160); draw();
+            window.addEventListener('resize', () => { resize(); createStars(160); });
+        })();
+
+        /* ── Scroll-triggered fade in ── */
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(e => {
+                if (e.isIntersecting) { e.target.style.opacity = '1'; e.target.style.transform = 'translateY(0)'; }
+            });
+        }, { threshold: 0.12 });
+
+        document.querySelectorAll('.feat-card, .pipe-step, .stack-badge, .stat-card').forEach(el => {
+            el.style.opacity = '0';
+            el.style.transform = 'translateY(24px)';
+            el.style.transition = 'opacity 0.6s ease, transform 0.6s ease';
+            observer.observe(el);
+        });
+
+        /* ── Home Map Initialization ── */
+        (function () {
+            const hMap = L.map('home-map', {
+                zoomControl: false,
+                attributionControl: false,
+                scrollWheelZoom: false
+            }).setView([19.0760, 72.8777], 3);
+
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                maxZoom: 19
+            }).addTo(hMap);
+
+            L.control.zoom({ position: 'bottomright' }).addTo(hMap);
+
+            hMap.on('click', function (e) {
+                const { lat, lng } = e.latlng;
+                window.location.href = `/dashboard?city=${lat},${lng}`;
+            });
+
+            // Add some decorative markers
+            const cities = [
+                { name: 'Mumbai', lat: 19.0760, lon: 72.8777 },
+                { name: 'London', lat: 51.5074, lon: -0.1278 },
+                { name: 'New York', lat: 40.7128, lon: -74.0060 },
+                { name: 'Tokyo', lat: 35.6762, lon: 139.6503 }
+            ];
+
+            cities.forEach(c => {
+                L.marker([c.lat, c.lon], {
+                    icon: L.divIcon({
+                        className: 'glow-marker-container',
+                        html: '<div class="glow-marker"></div>',
+                        iconSize: [14, 14],
+                        iconAnchor: [7, 7]
+                    })
+                }).addTo(hMap).bindTooltip(c.name, {
+                    permanent: false,
+                    direction: 'top',
+                    className: 'map-tooltip'
+                });
+            });
+        })();
+    </script>
+
+    <!-- ── Chatbot Widget ── -->
+    <button id="chat-fab" onclick="toggleChat()" title="Ask WeatherBot">🤖</button>
+
+    <div id="chat-panel">
+        <div class="chat-header">
+            <div class="chat-avatar">🌦</div>
+            <div>
+                <div class="chat-name">WeatherBot</div>
+                <div class="chat-status-txt">● Online · AI Assistant</div>
+            </div>
+            <button class="chat-close" onclick="toggleChat()">✕</button>
+        </div>
+        <div class="chat-messages" id="chat-messages"></div>
+        <div class="chip-row" id="chip-row"></div>
+        <div class="chat-input-row">
+            <input id="chat-input" type="text" placeholder="Ask me anything...">
+            <button id="chat-send" onclick="sendMessage()">➤</button>
+        </div>
+    </div>
+
+    <script>
+        /* ── WeatherBot Knowledge Base ── */
+        const KB = [
+            { q: /hello|hi|hey|sup/i, a: "Hey! 👋 I'm WeatherBot — ask me about this project, the tech stack, or anything weather-related!" },
+            { q: /what is|about|explain|lunaos/i, a: "LunaOS is specialized atmospheric intelligence platform engineered by Arpita Mahapatra. It leverages real-time ETL pipelines and scikit-learn architectures to analyze and predict global climate metrics. 🚀" }, ,
+            { q: /pipeline|etl|extract|transform|load/i, a: "The pipeline has 5 stages:\n1. Extract → hits WeatherAPI\n2. Transform → parses JSON fields\n3. Load → stores in SQLite\n4. Train → fits a regression model\n5. Serve → FastAPI exposes REST endpoints 🔁" },
+            { q: /tech|stack|built with|language|tools/i, a: "Tech Stack:\n🐍 Python 3  ⚡ FastAPI  🤖 scikit-learn  🐼 Pandas  🗄️ SQLite  🌦️ WeatherAPI  📈 Chart.js  🔣 Jinja2" },
+            { q: /ml|model|predict|machine learning/i, a: "The ML model is a scikit-learn LinearRegression trained on humidity and wind speed to predict temperature. It's persisted with joblib and served via GET /predict. 🧠" },
+            { q: /fastapi|api|endpoint|backend/i, a: "REST Endpoints:\n• GET / → this home page\n• GET /dashboard → live dashboard\n• GET /current-weather?city=X → live data\n• GET /predict?humidity=X&wind_kph=Y → ML prediction\n• GET /docs → auto-generated Swagger UI ⚡" },
+            { q: /dashboard|chart|graph|visual/i, a: "The dashboard shows real-time temperature, humidity, wind speed, region, and a live Chart.js temperature trend graph. It auto-refreshes every 30 seconds. 📊" },
+            { q: /who|author|made|built|arpita/i, a: "This project was designed and built by Arpita Mahapatra — a data engineer passionate about building end-to-end data systems. 👩‍💻" },
+            { q: /weather|temperature|humid|wind|rain/i, a: "I can fetch live weather! Head to the dashboard and search any city. Or call GET /current-weather?city=YourCity for raw JSON. 🌦️" },
+            { q: /refresh|auto|interval|live/i, a: "The dashboard auto-refreshes every 30 seconds. The live badge in the header confirms it's connected. ⚡" },
+            { q: /database|sqlite|store|storage/i, a: "Weather records are saved to SQLite after each pipeline run, building a growing dataset that improves the ML model over time. 🗄️" },
+            { q: /deploy|run|start|uvicorn/i, a: "To run locally:\n$ pip install -r requirements.txt\n$ python pipeline.py\n$ uvicorn app:app --reload\nThen open http://localhost:8000 🚀" },
+        ];
+
+        const CHIPS = ["What is LunaOS?", "Tech stack?", "How does the pipeline work?", "Who built this?", "How to run it?"];
+
+        let chatOpen = false;
+        const panel = document.getElementById('chat-panel');
+        const msgs = document.getElementById('chat-messages');
+        const input = document.getElementById('chat-input');
+        const chipRow = document.getElementById('chip-row');
+
+        function toggleChat() {
+            chatOpen = !chatOpen;
+            panel.classList.toggle('open', chatOpen);
+            if (chatOpen && msgs.children.length === 0) {
+                setTimeout(() => botSay("Hi! I'm LunaBot 🤖 Ask me about the LunaOS project, the pipeline, tech stack, or how to run it!"), 300);
+                setTimeout(() => renderChips(), 900);
+            }
+            if (chatOpen) input.focus();
+        }
+
+        function renderChips() {
+            chipRow.innerHTML = '';
+            CHIPS.forEach(c => {
+                const el = document.createElement('div');
+                el.className = 'chip';
+                el.textContent = c;
+                el.onclick = () => { input.value = c; sendMessage(); };
+                chipRow.appendChild(el);
+            });
+        }
+
+        function addMsg(text, type) {
+            const div = document.createElement('div');
+            div.className = `msg msg-${type}`;
+            div.textContent = text;
+            msgs.appendChild(div);
+            msgs.scrollTop = msgs.scrollHeight;
+        }
+
+        function botSay(text) {
+            const typing = document.createElement('div');
+            typing.className = 'typing-indicator';
+            typing.innerHTML = '<span></span><span></span><span></span>';
+            msgs.appendChild(typing);
+            msgs.scrollTop = msgs.scrollHeight;
+            setTimeout(() => {
+                typing.remove();
+                addMsg(text, 'bot');
+            }, 900 + Math.random() * 400);
+        }
+
+        function sendMessage() {
+            const text = input.value.trim();
+            if (!text) return;
+            addMsg(text, 'user');
+            input.value = '';
+            chipRow.innerHTML = '';
+
+            const match = KB.find(k => k.q.test(text));
+            const reply = match ? match.a : "Hmm, I'm not sure about that! Try asking about the pipeline, tech stack, ML model, or how to run LunaOS. 🤔";
+            botSay(reply);
+        }
+
+        input.addEventListener('keydown', e => { if (e.key === 'Enter') sendMessage(); });
+    </script>
+
+</body>
+
+</html>
